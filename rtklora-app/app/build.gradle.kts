@@ -30,6 +30,8 @@ android {
         checkDependencies = false
         // Dependency updates are handled by hand, not by a failing CI build.
         disable += setOf("GradleDependency", "NewerVersionAvailable", "AndroidGradlePluginVersion")
+        // Depends on which SDK platforms the machine has; raising targetSdk is a deliberate change, not a CI failure.
+        disable += "OldTargetApi"
         xmlReport = false
         htmlReport = true
     }
