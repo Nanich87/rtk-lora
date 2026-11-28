@@ -24,9 +24,12 @@ import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import androidx.core.content.edit
 import org.json.JSONObject
 import java.text.SimpleDateFormat
 import java.util.Date
@@ -43,7 +46,7 @@ class AppState {
     val log = mutableStateListOf<String>()
 
     // Bumps on every new line (the list size stalls at 200).
-    var logSeq by mutableStateOf(0L)
+    var logSeq by mutableLongStateOf(0L)
 
     val found = mutableStateListOf<Found>()
     var scanning by mutableStateOf(false)
@@ -53,10 +56,10 @@ class AppState {
     var savedKeyFp by mutableStateOf<String?>(null)
 
     // Rover stream counters, refreshed by a 1 s ticker.
-    var ubxFrames by mutableStateOf(0L)
-    var rtcmFrames by mutableStateOf(0L)
-    var ubxClients by mutableStateOf(0)
-    var rtcmClients by mutableStateOf(0)
+    var ubxFrames by mutableLongStateOf(0L)
+    var rtcmFrames by mutableLongStateOf(0L)
+    var ubxClients by mutableIntStateOf(0)
+    var rtcmClients by mutableIntStateOf(0)
     var logging by mutableStateOf(false)
     var logDir by mutableStateOf<String?>(null)
 
@@ -108,8 +111,8 @@ class MainActivity : ComponentActivity(), RtkService.Listener, Actions {
         }
     }
 
-    override fun onCreate(s: Bundle?) {
-        super.onCreate(s)
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
         enableEdgeToEdge()
         loadKey()
         setContent { RtkApp(st, this) }
@@ -215,7 +218,9 @@ class MainActivity : ComponentActivity(), RtkService.Listener, Actions {
 
     override fun setKey(k: String) {
         send("key $k")
-        prefs.edit().putString("key", k).apply()
+        prefs.edit {
+            putString("key", k)
+        }
         loadKey()
     }
 
@@ -308,7 +313,12 @@ class MainActivity : ComponentActivity(), RtkService.Listener, Actions {
         val settings = ScanSettings.Builder()
             .setScanMode(ScanSettings.SCAN_MODE_LOW_LATENCY)
             .build()
-        adapter.bluetoothLeScanner.startScan(listOf(filter), settings, scanCb)
+        val scanner = adapter.bluetoothLeScanner
+        if (scanner == null) {
+            toast("Bluetooth още се включва, опитай пак")
+            return
+        }
+        scanner.startScan(listOf(filter), settings, scanCb)
 
         st.scanning = true
         st.scannedOnce = true

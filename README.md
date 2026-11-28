@@ -115,7 +115,7 @@ Every push to `main` builds a debug APK with GitHub Actions — download it from
 
 ### Build locally
 
-JDK 17 and the Android SDK (API 34) are needed:
+JDK 17 and the Android SDK (API 37) are needed:
 
 ```sh
 cd rtklora-app

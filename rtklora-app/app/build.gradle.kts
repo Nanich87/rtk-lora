@@ -1,29 +1,36 @@
 plugins {
     id("com.android.application")
-    id("org.jetbrains.kotlin.android")
+    id("org.jetbrains.kotlin.plugin.compose")
     id("io.gitlab.arturbosch.detekt")
 }
 
 android {
     namespace = "org.rtklora.app"
-    compileSdk = 34
+    compileSdk = 37
+
     defaultConfig {
         applicationId = "org.rtklora.app"
         minSdk = 26
-        targetSdk = 34
-        versionCode = 2
-        versionName = "0.2"
+        targetSdk = 37
+        versionCode = 3
+        versionName = "0.3"
     }
+
     buildTypes {
-        release { isMinifyEnabled = false }
+        release {
+            isMinifyEnabled = false
+        }
     }
-    buildFeatures { compose = true }
-    composeOptions { kotlinCompilerExtensionVersion = "1.5.14" }   // matches Kotlin 1.9.24
+
+    buildFeatures {
+        compose = true
+    }
+
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17
     }
-    kotlinOptions { jvmTarget = "17" }
+
     lint {
         abortOnError = true
         warningsAsErrors = true
@@ -32,8 +39,12 @@ android {
         disable += setOf("GradleDependency", "NewerVersionAvailable", "AndroidGradlePluginVersion")
         // Depends on which SDK platforms the machine has; raising targetSdk is a deliberate change, not a CI failure.
         disable += "OldTargetApi"
-        xmlReport = false
-        htmlReport = true
+    }
+}
+
+kotlin {
+    compilerOptions {
+        jvmTarget.set(org.jetbrains.kotlin.gradle.dsl.JvmTarget.JVM_17)
     }
 }
 
@@ -42,6 +53,15 @@ detekt {
     config.setFrom(rootProject.file("config/detekt.yml"))
     source.setFrom("src/main/java", "src/test/java")
     autoCorrect = providers.gradleProperty("detektAutoCorrect").isPresent
+}
+
+// detekt 1.23 runs on its own embedded Kotlin compiler; keep Gradle from aligning it to the app's Kotlin version.
+configurations.matching { it.name == "detekt" || it.name == "detektPlugins" }.configureEach {
+    resolutionStrategy.eachDependency {
+        if (requested.group == "org.jetbrains.kotlin") {
+            useVersion("2.0.21")
+        }
+    }
 }
 
 tasks.withType<io.gitlab.arturbosch.detekt.Detekt>().configureEach {
@@ -56,10 +76,14 @@ tasks.withType<io.gitlab.arturbosch.detekt.Detekt>().configureEach {
 }
 
 dependencies {
-    implementation(platform("androidx.compose:compose-bom:2024.06.00"))
+    implementation(platform("androidx.compose:compose-bom:2026.09.00"))
     implementation("androidx.compose.material3:material3")
+    // No longer pulled in by material3 1.4+.
+    implementation("androidx.compose.material:material-icons-core")
     implementation("androidx.compose.ui:ui")
-    implementation("androidx.activity:activity-compose:1.9.0")
+    implementation("androidx.activity:activity-compose:1.13.0")
+    // Newer than what activity-compose pulls in; older lint checks fail on AGP 9.
+    implementation("androidx.lifecycle:lifecycle-runtime-ktx:2.11.0")
     testImplementation("junit:junit:4.13.2")
-    detektPlugins("io.gitlab.arturbosch.detekt:detekt-formatting:1.23.7")
+    detektPlugins("io.gitlab.arturbosch.detekt:detekt-formatting:1.23.8")
 }

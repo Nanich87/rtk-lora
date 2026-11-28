@@ -1,5 +1,6 @@
 package org.rtklora.app
 
+import android.content.ClipData
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateContentSize
 import androidx.compose.foundation.background
@@ -13,6 +14,8 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.List
+import androidx.compose.material.icons.automirrored.filled.Send
 import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -21,8 +24,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.platform.LocalClipboardManager
-import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.platform.ClipEntry
+import androidx.compose.ui.platform.LocalClipboard
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
@@ -431,7 +434,7 @@ private fun BaseTiles(j: JSONObject) {
                 value = "${j.optLong("tx")}",
                 sub = "пропуснати $skipped",
                 color = skippedColor,
-                icon = Icons.Filled.Send,
+                icon = Icons.AutoMirrored.Filled.Send,
             ),
             TileData(
                 label = "Ефир",
@@ -909,7 +912,8 @@ private fun NetworkEditor(act: Actions) {
 private fun KeyEditor(st: AppState, act: Actions) {
     var key by remember { mutableStateOf("") }
     var show by remember { mutableStateOf(false) }
-    val clipboard = LocalClipboardManager.current
+    val clipboard = LocalClipboard.current
+    val scope = rememberCoroutineScope()
     val transformation = if (show) {
         VisualTransformation.None
     } else {
@@ -957,7 +961,9 @@ private fun KeyEditor(st: AppState, act: Actions) {
         AssistChip(
             onClick = {
                 if (key.isNotEmpty()) {
-                    clipboard.setText(AnnotatedString(key))
+                    scope.launch {
+                        clipboard.setClipEntry(ClipEntry(ClipData.newPlainText("key", key)))
+                    }
                     act.toast("Копиран")
                 }
             },
@@ -991,7 +997,7 @@ private fun LogCard(st: AppState, act: Actions) {
     var open by remember { mutableStateOf(false) }
     Section(
         title = "Журнал",
-        icon = Icons.Filled.List,
+        icon = Icons.AutoMirrored.Filled.List,
         trailing = {
             IconButton(onClick = act::shareLog, enabled = st.log.isNotEmpty()) {
                 Icon(Icons.Filled.Share, "Сподели журнала")

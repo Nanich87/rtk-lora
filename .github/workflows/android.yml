@@ -45,7 +45,7 @@ jobs:
 
       - name: Show lint findings
         if: failure()
-        run: cat app/build/intermediates/lint_intermediate_text_report/debug/lintReportDebug/lint-results-debug.txt || true
+        run: cat app/build/reports/lint-results-debug.txt || true
 
       - name: Unit tests
         run: ./gradlew --no-daemon testDebugUnitTest
