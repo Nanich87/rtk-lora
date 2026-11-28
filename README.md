@@ -1,11 +1,150 @@
 # rtk-lora
 
-RTK corrections over LoRa between two LilyGO T-Beam v1.1 boards (NEO-6M raw measurements → RTCM3).
+Centimetre-level RTK positioning with two cheap **LilyGO T-Beam v1.1** boards.
 
-* [`rtklora/`](rtklora/) — ESP32 firmware (PlatformIO), base/rover roles, authenticated LoRa link, BLE control, host tools for RTKLIB.
-* [`rtklora-app/`](rtklora-app/) — Android app (Kotlin/Compose) to control the boards over Bluetooth and forward the rover stream to RTKLIB over TCP.
+The T-Beam's u-blox **NEO-6M** is not an RTK receiver, but (with firmware 7.03) it can be persuaded to output raw
+carrier-phase and pseudorange measurements. This project turns one board into an **RTK base** that encodes those
+measurements as RTCM3 and broadcasts them over **LoRa**, and the other into a **rover** that receives the corrections
+and hands both its own raw data and the base's RTCM3 to [RTKLIB](https://github.com/tomojitakasu/RTKLIB), which
+computes the RTK solution. An **Android app** controls both boards over Bluetooth and can feed RTKLIB-based apps on
+the phone directly.
 
-See [`rtklora/README.md`](rtklora/README.md) for setup.
+```
+ BASE (T-Beam)                                       ROVER (T-Beam)
+ NEO-6M ─RXM-RAW─► ESP32 ─RTCM3 1002/1006─► LoRa ~~~► LoRa ─► ESP32 ─┬─► USB ──► tools/tbeam_demux.py ─► RTKLIB
+                                         433.5 MHz           NEO-6M ─┘    └─► BLE ──► Android app ──► TCP :5001 / :5002
+```
+
+## Features
+
+**Firmware** ([`rtklora/`](rtklora/), ESP32 / PlatformIO)
+
+- One image for both boards; the role (base / rover) is stored in flash and switched with a command or from the app.
+- Unlocks NEO-6M raw measurements (`RXM-RAW`, `RXM-SFRB`) and re-enables them after every GPS power-up.
+- RTCM3 **1002** (GPS L1 observables) every epoch and **1006** (base position) every 10 s, bit-compatible with
+  RTKLIB's encoder.
+- Base position from a **survey-in** (averaging) or entered manually as LLH / ECEF; stored in flash.
+- **Authenticated LoRa link**: network ID + shared key (PBKDF2 → HMAC-SHA256 tag on every packet), replay protection
+  based on GPS time. Corrections are not encrypted — they are not secret — but a rover only accepts its own base.
+- Airtime limiter that keeps the base below the 10 % duty cycle of the EU 433 MHz SRD band (~5 % in practice).
+- OLED status screen and Bluetooth LE control with PIN pairing (passkey shown on the OLED).
+- Host tools: [`tbeam_cmd.py`](rtklora/tools/tbeam_cmd.py) (commands / key setup over USB),
+  [`tbeam_demux.py`](rtklora/tools/tbeam_demux.py) (splits the rover stream into TCP ports and log files) and a
+  ready-made [`rtkrcv` config](rtklora/tools/rtkrcv_tbeam.conf).
+
+**Android app** ([`rtklora-app/`](rtklora-app/), Kotlin / Jetpack Compose)
+
+- Scan and pair with boards (`rtklora-base-XXXX`, `rtklora-rover-XXXX`).
+- Base: fix and satellite tiles, survey-in progress, manual position entry, airtime usage.
+- Rover: link quality (RSSI / SNR / packet loss / correction age) and rejected-packet counters.
+- Set the network ID and key, check that the key fingerprints match, switch the board's role.
+- Forwards the rover stream to `127.0.0.1:5001` (UBX, rover) and `127.0.0.1:5002` (RTCM3, base) for RTKGPS+ or any
+  other RTKLIB front end, with optional recording to files for post-processing.
+- Live log of the board's console with sharing.
+
+## Hardware
+
+| | |
+|---|---|
+| Boards | 2 × LilyGO T-Beam **v1.1** (ESP32, AXP192, SX1276 **433 MHz**, NEO-6M, SSD1306 OLED) |
+| GPS | NEO-6M with firmware **7.03** (check with `UBX-MON-VER`; other versions do not expose raw data) |
+| Antennas | an external active GPS patch antenna on each board helps a lot; a 433 MHz LoRa antenna (never transmit without one) |
+
+Only GPS L1 is available, so expect fixes in open sky with a short baseline (a few km at most), and allow a few
+minutes for ambiguity resolution.
+
+## Quick start
+
+### 1. Flash the firmware
+
+Requires [PlatformIO](https://platformio.org/).
+
+```sh
+cd rtklora
+pio run -e base  -t upload --upload-port /dev/ttyUSB0   # first board
+pio run -e rover -t upload --upload-port /dev/ttyUSB1   # second board
+```
+
+The `base` / `rover` environments only set the default role for a board that has none stored yet. Later the role is
+changed with `role base` / `role rover` (USB, Bluetooth or the app).
+
+### 2. Set the key and network
+
+Without a key the base does not transmit and the rover does not accept anything. Use the same key on both boards:
+
+```sh
+python3 tools/tbeam_cmd.py --new-key secret.key              # random key, kept out of git
+python3 tools/tbeam_cmd.py /dev/ttyUSB0 --key-file secret.key
+python3 tools/tbeam_cmd.py /dev/ttyUSB1 --key-file secret.key
+python3 tools/tbeam_cmd.py /dev/ttyUSB0 "net 7"              # optional, 0..255, default 1 (same on both)
+python3 tools/tbeam_cmd.py /dev/ttyUSB0 link                 # prints net + key fingerprint
+```
+
+The key and network can also be set from the Android app.
+
+### 3. Position the base
+
+Place the base antenna with a clear view of the sky and either let it survey itself in (`survey 300`, ~2 m absolute
+accuracy) or enter known coordinates (`setllh <lat> <lon> <h>`). The rover's absolute position is only as good as the
+base position; the relative (base → rover) vector is RTK-accurate.
+
+### 4. Run RTKLIB
+
+**On a PC** (rover on USB):
+
+```sh
+python3 tools/tbeam_demux.py /dev/ttyUSB1 --log run1    # also records run1.ubx + run1.rtcm3
+rtkrcv -o tools/rtkrcv_tbeam.conf
+```
+
+**On Android**: connect to the rover in the app; it opens the TCP ports automatically. In RTKGPS+ (or another RTKLIB
+app) set input 1 = TCP client `localhost:5001`, format UBX, option `-TADJ=1`; input 2 = TCP client `localhost:5002`,
+format RTCM3; positioning mode *Kinematic*, L1, GPS, AR *Fix and Hold*.
+
+See [`rtklora/README.md`](rtklora/README.md) (in Bulgarian) for the full command reference and protocol details.
+
+## Android app
+
+### Download
+
+Every push to `main` builds a debug APK with GitHub Actions — download it from the **Actions** tab (artifact
+`rtklora-app`). Tagged versions (`v*`) attach the APK to a **Release**. Android 8.0 (API 26) or newer is required.
+
+> CI builds are signed with a throw-away debug key, so installing one over a locally built copy (or vice versa)
+> requires uninstalling the app first.
+
+### Build locally
+
+JDK 17 and the Android SDK (API 34) are needed:
+
+```sh
+cd rtklora-app
+echo "sdk.dir=$HOME/Android/Sdk" > local.properties
+./gradlew testDebugUnitTest assembleDebug
+adb install -r app/build/outputs/apk/debug/app-debug.apk
+```
+
+## LoRa link
+
+| Parameter | Value |
+|---|---|
+| Frequency | 433.5 MHz |
+| Modulation | LoRa SF7, BW 500 kHz, CR 4/5, sync word 0x5A |
+| Power | 10 dBm |
+| Packet | `B8 · net · seq · GPS time · RTCM3 … · HMAC-SHA256[0..7]` |
+| Airtime | ~55 ms per epoch (~10 satellites) → ~5 % at 1 Hz, hard limit 9.9 % |
+
+Check your local regulations before transmitting; the defaults target the EU 433.05–434.04 MHz SRD sub-band (10 % duty cycle).
+
+## Repository layout
+
+```
+rtklora/          ESP32 firmware (PlatformIO)
+  src/            base, rover, RTCM3 encoder, GPS, LoRa, link auth, BLE, OLED
+  tools/          tbeam_cmd.py, tbeam_demux.py, rtkrcv_tbeam.conf
+  test/           host test: UBX log → RTCM3, checked against RTKLIB
+rtklora-app/      Android app (Kotlin, Jetpack Compose)
+```
 
 ## License
 
