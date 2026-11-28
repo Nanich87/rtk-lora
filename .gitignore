@@ -1,0 +1,6 @@
+# Flash dumps of the original Meshtastic firmware (contain device keys) — never publish
+backup/
+# One-off GPS probe used during bring-up
+gpsprobe/
+secret.key
+*.bin

@@ -1,0 +1,4 @@
+.pio/
+*.ubx
+*.rtcm3
+secret.key
