@@ -1,5 +1,7 @@
 package org.rtklora.app
 
+import android.util.Log
+import java.io.IOException
 import java.io.OutputStream
 import java.net.InetAddress
 import java.net.InetSocketAddress
@@ -34,7 +36,8 @@ class TcpFanout(val port: Int) {
             // Must be set before bind() to allow an immediate restart after disconnect.
             s.reuseAddress = true
             s.bind(InetSocketAddress(InetAddress.getByName("127.0.0.1"), port), 4)
-        } catch (e: Exception) {
+        } catch (e: IOException) {
+            Log.w("TcpFanout", "cannot listen on 127.0.0.1:$port", e)
             closeQuietly(s)
             return false
         }

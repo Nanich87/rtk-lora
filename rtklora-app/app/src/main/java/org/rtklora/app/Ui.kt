@@ -95,8 +95,7 @@ private val LightColors = lightColorScheme(
 fun RtkTheme(content: @Composable () -> Unit) {
     val scheme = if (isSystemInDarkTheme()) {
         DarkColors
-    }
-    else {
+    } else {
         LightColors
     }
     MaterialTheme(colorScheme = scheme, content = content)
@@ -127,8 +126,7 @@ fun RtkApp(st: AppState, act: Actions) {
             Box(Modifier.padding(pad).fillMaxSize()) {
                 if (st.connected) {
                     DeviceScreen(st, act)
-                }
-                else {
+                } else {
                     ScanScreen(st, act)
                 }
             }
@@ -203,8 +201,7 @@ private fun ScanHero(st: AppState, act: Actions) {
                 CircularProgressIndicator(Modifier.size(20.dp), strokeWidth = 2.dp)
                 Spacer(Modifier.width(12.dp))
                 Text("Търся…")
-            }
-            else {
+            } else {
                 Icon(Icons.Filled.Search, null)
                 Spacer(Modifier.width(8.dp))
                 Text("Търси платки")
@@ -360,8 +357,7 @@ private fun HeaderCard(st: AppState, role: String?) {
             }
             if (ready) {
                 StatusPill("свързано", Good)
-            }
-            else {
+            } else {
                 StatusPill(st.conn, Warn)
             }
         }
@@ -410,8 +406,7 @@ private fun BaseTiles(j: JSONObject) {
     val skipped = j.optLong("skip")
     val skippedColor = if (skipped == 0L) {
         Good
-    }
-    else {
+    } else {
         Warn
     }
 
@@ -479,8 +474,7 @@ private fun PositionCard(j: JSONObject, act: Actions) {
         TextButton(onClick = { manualOpen = !manualOpen }) {
             if (manualOpen) {
                 Text("Скрий ръчните координати")
-            }
-            else {
+            } else {
                 Text("Въведи точни координати…")
             }
         }
@@ -625,8 +619,7 @@ private fun RoverTiles(j: JSONObject) {
     val lost = j.optLong("lost")
     val lossPct = if (rx + lost > 0) {
         100.0 * lost / (rx + lost)
-    }
-    else {
+    } else {
         0.0
     }
     val rssi = j.optDouble("rssi")
@@ -634,16 +627,14 @@ private fun RoverTiles(j: JSONObject) {
 
     val correctionTile = if (haveBase) {
         TileData("Корекции", "%.1f s".format(age), "възраст", ageColor(age), Icons.Filled.Refresh)
-    }
-    else {
+    } else {
         TileData("Корекции", "—", "няма от базата", Bad, Icons.Filled.Refresh)
     }
 
     val signalTile = if (haveBase) {
         val color = if (rssi > -110) {
             Good
-        }
-        else {
+        } else {
             Warn
         }
         TileData(
@@ -654,15 +645,13 @@ private fun RoverTiles(j: JSONObject) {
             icon = Icons.Filled.Share,
             bars = rssi,
         )
-    }
-    else {
+    } else {
         TileData("LoRa сигнал", "—", "", Bad, Icons.Filled.Share)
     }
 
     val satSub = if (sat >= 6) {
         "достатъчно за RTK"
-    }
-    else {
+    } else {
         "нужни ≥ 6"
     }
 
@@ -698,8 +687,7 @@ private fun StreamCard(st: AppState, act: Actions) {
 
         val logHint = if (st.logging) {
             st.logDir ?: ""
-        }
-        else {
+        } else {
             "UBX + RTCM3 за последваща обработка"
         }
         Row(verticalAlignment = Alignment.CenterVertically) {
@@ -728,14 +716,12 @@ private fun StreamCard(st: AppState, act: Actions) {
 private fun StreamRow(name: String, addr: String, clients: Int, frames: Long) {
     val dotColor = if (clients > 0) {
         Good
-    }
-    else {
+    } else {
         MaterialTheme.colorScheme.outline
     }
     val clientsText = if (clients == 1) {
         "1 клиент"
-    }
-    else {
+    } else {
         "$clients клиента"
     }
 
@@ -873,8 +859,7 @@ private fun LinkCard(st: AppState, j: JSONObject, act: Actions) {
     val boardFp = j.optString("key")
     val boardFpShown = if (boardFp == "no key") {
         "—"
-    }
-    else {
+    } else {
         boardFp
     }
 
@@ -908,8 +893,7 @@ private fun NetworkEditor(act: Actions) {
                 val n = net.toIntOrNull()
                 if (n == null || n > 255) {
                     act.toast("0 до 255")
-                }
-                else {
+                } else {
                     act.send("net $n")
                 }
             },
@@ -928,8 +912,7 @@ private fun KeyEditor(st: AppState, act: Actions) {
     val clipboard = LocalClipboardManager.current
     val transformation = if (show) {
         VisualTransformation.None
-    }
-    else {
+    } else {
         PasswordVisualTransformation()
     }
 
@@ -944,8 +927,7 @@ private fun KeyEditor(st: AppState, act: Actions) {
             TextButton(onClick = { show = !show }) {
                 if (show) {
                     Text("скрий")
-                }
-                else {
+                } else {
                     Text("покажи")
                 }
             }
@@ -966,8 +948,7 @@ private fun KeyEditor(st: AppState, act: Actions) {
                 val saved = st.savedKey
                 if (saved != null) {
                     key = saved
-                }
-                else {
+                } else {
                     act.toast("Няма запазен ключ")
                 }
             },
@@ -988,8 +969,7 @@ private fun KeyEditor(st: AppState, act: Actions) {
         onClick = {
             if (key.length < 8 || key.contains(' ')) {
                 act.toast("Поне 8 знака, без интервали")
-            }
-            else {
+            } else {
                 act.setKey(key)
             }
         },
@@ -1019,8 +999,7 @@ private fun LogCard(st: AppState, act: Actions) {
             TextButton(onClick = { open = !open }) {
                 if (open) {
                     Text("скрий")
-                }
-                else {
+                } else {
                     Text("покажи")
                 }
             }
@@ -1028,16 +1007,15 @@ private fun LogCard(st: AppState, act: Actions) {
     ) {
         if (open) {
             LogFull(st)
-        }
-        else {
+        } else {
             LogPreview(st)
         }
     }
 }
 
 @Composable
-private fun logBox(): Modifier {
-    return Modifier
+private fun Modifier.logBox(): Modifier {
+    return this
         .fillMaxWidth()
         .clip(RoundedCornerShape(8.dp))
         .background(MaterialTheme.colorScheme.surfaceVariant)
@@ -1045,7 +1023,7 @@ private fun logBox(): Modifier {
 
 @Composable
 private fun LogPreview(st: AppState) {
-    Column(logBox().padding(10.dp).animateContentSize()) {
+    Column(Modifier.logBox().padding(10.dp).animateContentSize()) {
         val lines = st.log.takeLast(3)
         if (lines.isEmpty()) {
             LogLine("—")
@@ -1075,7 +1053,7 @@ private fun LogFull(st: AppState) {
         }
     }
 
-    Box(logBox().height(340.dp)) {
+    Box(Modifier.logBox().height(340.dp)) {
         LazyColumn(
             state = list,
             contentPadding = PaddingValues(10.dp),
@@ -1150,8 +1128,8 @@ private fun TileGrid(tiles: List<TileData>) {
 }
 
 @Composable
-private fun Tile(t: TileData, mod: Modifier) {
-    ElevatedCard(mod) {
+private fun Tile(t: TileData, modifier: Modifier = Modifier) {
+    ElevatedCard(modifier) {
         Column(Modifier.padding(14.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Icon(t.icon, null, Modifier.size(18.dp), tint = t.color)
@@ -1208,8 +1186,7 @@ private fun SignalBars(v: Double, min: Double, max: Double) {
         for (i in 0 until 4) {
             val color = if (i < filled) {
                 MaterialTheme.colorScheme.primary
-            }
-            else {
+            } else {
                 MaterialTheme.colorScheme.outlineVariant
             }
             Box(

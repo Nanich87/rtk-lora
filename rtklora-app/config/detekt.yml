@@ -1,0 +1,80 @@
+# Builds on detekt's default config (buildUponDefaultConfig = true); only deviations are listed.
+# Formatting = ktlint rules (official Kotlin style: `} else {`), plus braces on every if/else.
+
+config:
+  validation: true
+
+style:
+  BracesOnIfStatements:
+    active: true
+    singleLine: 'always'
+    multiLine: 'always'
+  BracesOnWhenStatements:
+    # Braces on multi-line `when` branches are allowed (house style favours explicit blocks).
+    active: false
+  LoopWithTooManyJumpStatements:
+    # Byte-stream parsers use break/continue for resync; that is the clearest form.
+    active: false
+  MagicNumber:
+    # UI dimensions/colours and protocol constants (UBX/RTCM byte layouts) are clearer inline.
+    active: false
+  MaxLineLength:
+    maxLineLength: 120
+  ReturnCount:
+    max: 4
+    excludeReturnFromLambda: true
+  UnusedPrivateMember:
+    ignoreAnnotated: ['Preview']
+  WildcardImport:
+    active: true
+    excludeImports:
+      - 'java.util.*'
+      - 'androidx.compose.foundation.layout.*'
+      - 'androidx.compose.material.icons.filled.*'
+      - 'androidx.compose.material3.*'
+      - 'androidx.compose.runtime.*'
+
+
+naming:
+  FunctionNaming:
+    # @Composable functions are PascalCase by convention.
+    ignoreAnnotated: ['Composable']
+  TopLevelPropertyNaming:
+    # Compose colour constants (Good, Bad, ...) are PascalCase.
+    constantPattern: '[A-Z][A-Za-z0-9_]*'
+
+complexity:
+  LongMethod:
+    threshold: 80
+    ignoreAnnotated: ['Composable']
+  LongParameterList:
+    functionThreshold: 8
+    ignoreDefaultParameters: true
+  CyclomaticComplexMethod:
+    threshold: 25
+    ignoreAnnotated: ['Composable']
+  NestedBlockDepth:
+    threshold: 5
+  TooManyFunctions:
+    thresholdInFiles: 60
+    thresholdInClasses: 40
+
+formatting:
+  MaximumLineLength:
+    maxLineLength: 120
+  # Compose code keeps trailing lambdas and named args in whatever layout reads best.
+  FunctionSignature:
+    active: false
+  ArgumentListWrapping:
+    active: false
+  ParameterListWrapping:
+    active: false
+  TrailingCommaOnCallSite:
+    active: false
+  TrailingCommaOnDeclarationSite:
+    active: false
+  MultiLineIfElse:
+    active: true
+  NoWildcardImports:
+    packagesToUseImportOnDemandProperty: 'java.util.*,androidx.compose.foundation.layout.*,androidx.compose.material.icons.filled.*,androidx.compose.material3.*,androidx.compose.runtime.*'
+

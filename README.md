@@ -120,9 +120,18 @@ JDK 17 and the Android SDK (API 34) are needed:
 ```sh
 cd rtklora-app
 echo "sdk.dir=$HOME/Android/Sdk" > local.properties
-./gradlew testDebugUnitTest assembleDebug
+./gradlew detekt lintDebug testDebugUnitTest assembleDebug
 adb install -r app/build/outputs/apk/debug/app-debug.apk
 ```
+
+### Code checks
+
+CI fails on any finding from:
+
+- **detekt** with the ktlint formatting rules — official Kotlin style (`} else {`), braces on every `if`, plus
+  complexity and code-smell checks. Config: [`rtklora-app/config/detekt.yml`](rtklora-app/config/detekt.yml).
+  `./gradlew detekt -PdetektAutoCorrect` fixes formatting automatically.
+- **Android Lint** (`lintDebug`), warnings treated as errors.
 
 ## LoRa link
 

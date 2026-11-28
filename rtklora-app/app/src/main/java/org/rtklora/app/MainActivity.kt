@@ -246,8 +246,7 @@ class MainActivity : ComponentActivity(), RtkService.Listener, Actions {
         if (Build.VERSION.SDK_INT >= 31) {
             need += Manifest.permission.BLUETOOTH_SCAN
             need += Manifest.permission.BLUETOOTH_CONNECT
-        }
-        else {
+        } else {
             need += Manifest.permission.ACCESS_FINE_LOCATION
         }
         if (Build.VERSION.SDK_INT >= 33) {
@@ -279,8 +278,7 @@ class MainActivity : ComponentActivity(), RtkService.Listener, Actions {
             val i = st.found.indexOfFirst { it.dev.address == r.device.address }
             if (i >= 0) {
                 st.found[i] = f
-            }
-            else {
+            } else {
                 st.found.add(f)
             }
         }

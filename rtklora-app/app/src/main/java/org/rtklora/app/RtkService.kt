@@ -173,8 +173,7 @@ class RtkService : Service() {
         val ch = g.getService(SVC)?.getCharacteristic(CMD) ?: return false
         val shown = if (cmd.startsWith("key ")) {
             "key ********"
-        }
-        else {
+        } else {
             cmd
         }
         addLine("> $shown")
@@ -259,8 +258,7 @@ class RtkService : Service() {
         override fun onReceive(c: Context, i: Intent) {
             val d: BluetoothDevice? = if (Build.VERSION.SDK_INT >= 33) {
                 i.getParcelableExtra(BluetoothDevice.EXTRA_DEVICE, BluetoothDevice::class.java)
-            }
-            else {
+            } else {
                 @Suppress("DEPRECATION")
                 i.getParcelableExtra(BluetoothDevice.EXTRA_DEVICE)
             }
@@ -295,8 +293,7 @@ class RtkService : Service() {
             if (newState == BluetoothProfile.STATE_CONNECTED) {
                 setState("свързано, търся услугата…")
                 main.postDelayed({ g.discoverServices() }, 600)
-            }
-            else if (newState == BluetoothProfile.STATE_DISCONNECTED) {
+            } else if (newState == BluetoothProfile.STATE_DISCONNECTED) {
                 resetQueue()
                 if (wantConnected) {
                     setState("връзката прекъсна, ново свързване…")
@@ -322,8 +319,7 @@ class RtkService : Service() {
             if (needsPairing) {
                 // Android starts bonding by itself after this error.
                 setState("нужно е сдвояване: въведи PIN-а от дисплея")
-            }
-            else if (status == BluetoothGatt.GATT_SUCCESS && d.characteristic.uuid == DATA) {
+            } else if (status == BluetoothGatt.GATT_SUCCESS && d.characteristic.uuid == DATA) {
                 setState("готово")
             }
             opDone()
@@ -382,8 +378,7 @@ class RtkService : Service() {
 
             if (line.startsWith("{")) {
                 handleStatus(line)
-            }
-            else if (line.isNotEmpty()) {
+            } else if (line.isNotEmpty()) {
                 addLine(line)
             }
         }
@@ -411,8 +406,7 @@ class RtkService : Service() {
             ubxFrames++
             ubxOut.send(frame)
             ubxLog?.write(frame)
-        }
-        else {
+        } else {
             rtcmFrames++
             rtcmOut.send(frame)
             rtcmLog?.write(frame)
@@ -432,8 +426,7 @@ class RtkService : Service() {
             ubxLog = FileOutputStream(File(dir, "rover-$stamp.ubx"))
             rtcmLog = FileOutputStream(File(dir, "base-$stamp.rtcm3"))
             logDir = dir
-        }
-        else {
+        } else {
             try {
                 ubxLog?.close()
                 rtcmLog?.close()
@@ -466,8 +459,7 @@ class RtkService : Service() {
         startService(Intent(this, RtkService::class.java))
         if (Build.VERSION.SDK_INT >= 29) {
             startForeground(NOTIF_ID, notification(), ServiceInfo.FOREGROUND_SERVICE_TYPE_CONNECTED_DEVICE)
-        }
-        else {
+        } else {
             startForeground(NOTIF_ID, notification())
         }
     }

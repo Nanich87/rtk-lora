@@ -45,8 +45,7 @@ class StreamSplitter {
                     if (ubxChecksumOk(i, n)) {
                         out(Kind.UBX, buf.copyOfRange(i, i + n + 8))
                         i += n + 8
-                    }
-                    else {
+                    } else {
                         i++
                     }
                 }
@@ -68,8 +67,7 @@ class StreamSplitter {
                     if (crc == got) {
                         out(Kind.RTCM, buf.copyOfRange(i, i + n + 6))
                         i += n + 6
-                    }
-                    else {
+                    } else {
                         i++
                     }
                 }
