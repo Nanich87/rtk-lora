@@ -31,6 +31,12 @@ RTCM3 и ги излъчва през **LoRa**, а другата – в **rover
                                          433.5 MHz           NEO-6M ─┘    └─► BLE ──► Android app ──► TCP :5001 / :5002
 ```
 
+## Снимки от екрана
+
+| Свързване | База | Роля, мрежа и ключ |
+| :---: | :---: | :---: |
+| <img src="docs/images/screenshot-bg-scan.png" alt="Свързване" width="250" /> | <img src="docs/images/screenshot-bg-base.png" alt="База" width="250" /> | <img src="docs/images/screenshot-bg-settings.png" alt="Роля, мрежа и ключ" width="250" /> |
+
 ## Възможности
 
 **Фърмуер** ([`rtklora/`](rtklora/), ESP32 / PlatformIO)
@@ -194,7 +200,7 @@ rtklora/          фърмуер за ESP32 (PlatformIO)
   tools/          tbeam_cmd.py, tbeam_demux.py, rtkrcv_tbeam.conf
   test/           тест на компютър: UBX запис → RTCM3, сравнен с RTKLIB
 rtklora-app/      Android приложение (Kotlin, Jetpack Compose)
-docs/images/      икона на приложението
+docs/images/      икона и снимки на приложението
 ```
 
 ## Лиценз

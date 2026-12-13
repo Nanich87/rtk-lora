@@ -31,6 +31,12 @@ the phone directly.
                                          433.5 MHz           NEO-6M ─┘    └─► BLE ──► Android app ──► TCP :5001 / :5002
 ```
 
+## Screenshots
+
+| Connect | Base | Role, network and key |
+| :---: | :---: | :---: |
+| <img src="docs/images/screenshot-en-scan.png" alt="Connect" width="250" /> | <img src="docs/images/screenshot-en-base.png" alt="Base" width="250" /> | <img src="docs/images/screenshot-en-settings.png" alt="Role, network and key" width="250" /> |
+
 ## Features
 
 **Firmware** ([`rtklora/`](rtklora/), ESP32 / PlatformIO)
@@ -191,7 +197,7 @@ rtklora/          ESP32 firmware (PlatformIO)
   tools/          tbeam_cmd.py, tbeam_demux.py, rtkrcv_tbeam.conf
   test/           host test: UBX log → RTCM3, checked against RTKLIB
 rtklora-app/      Android app (Kotlin, Jetpack Compose)
-docs/images/      app icon
+docs/images/      app icon and screenshots
 ```
 
 ## License
