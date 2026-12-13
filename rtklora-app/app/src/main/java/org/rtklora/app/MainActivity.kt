@@ -23,6 +23,7 @@ import android.widget.Toast
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import androidx.annotation.StringRes
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableLongStateOf
@@ -39,7 +40,9 @@ data class Found(val dev: BluetoothDevice, val name: String, val rssi: Int)
 
 /** Everything the UI shows; updated from the service on the main thread. */
 class AppState {
-    var conn by mutableStateOf("няма връзка")
+    var conn by mutableStateOf(Conn.NONE)
+    var mtu by mutableIntStateOf(0)
+    var lang by mutableStateOf("en")
     var deviceName by mutableStateOf<String?>(null)
     var status by mutableStateOf<JSONObject?>(null)
 
@@ -64,7 +67,7 @@ class AppState {
     var logDir by mutableStateOf<String?>(null)
 
     val connected: Boolean
-        get() = conn != "няма връзка"
+        get() = conn != Conn.NONE
 }
 
 interface Actions {
@@ -81,6 +84,10 @@ interface Actions {
     fun setLogging(on: Boolean)
 
     fun toast(s: String)
+
+    fun toast(@StringRes id: Int)
+
+    fun setLanguage(lang: String)
 
     fun shareLog()
 }
@@ -111,8 +118,13 @@ class MainActivity : ComponentActivity(), RtkService.Listener, Actions {
         }
     }
 
+    override fun attachBaseContext(base: Context) {
+        super.attachBaseContext(Lang.wrap(base))
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        st.lang = Lang.current(this)
         enableEdgeToEdge()
         loadKey()
         setContent { RtkApp(st, this) }
@@ -147,6 +159,7 @@ class MainActivity : ComponentActivity(), RtkService.Listener, Actions {
     private fun pull() {
         val s = svc ?: return
         st.conn = s.state
+        st.mtu = s.mtu
         st.deviceName = s.deviceName
         st.status = s.lastStatus
         st.log.clear()
@@ -174,8 +187,9 @@ class MainActivity : ComponentActivity(), RtkService.Listener, Actions {
 
     // ---------------- service listener ----------------
 
-    override fun onState(state: String) {
+    override fun onState(state: Conn) {
         st.conn = state
+        st.mtu = svc?.mtu ?: 0
         st.deviceName = svc?.deviceName
         if (!st.connected) {
             st.status = null
@@ -212,7 +226,7 @@ class MainActivity : ComponentActivity(), RtkService.Listener, Actions {
 
     override fun send(cmd: String) {
         if (svc?.sendCommand(cmd) != true) {
-            toast("Няма връзка")
+            toast(R.string.toast_not_connected)
         }
     }
 
@@ -233,15 +247,28 @@ class MainActivity : ComponentActivity(), RtkService.Listener, Actions {
         Toast.makeText(this, s, Toast.LENGTH_SHORT).show()
     }
 
+    override fun toast(@StringRes id: Int) {
+        toast(getString(id))
+    }
+
+    override fun setLanguage(lang: String) {
+        if (lang == st.lang) {
+            return
+        }
+        Lang.set(this, lang)
+        // The service picks up the new language the next time it starts.
+        recreate()
+    }
+
     override fun shareLog() {
         val stamp = SimpleDateFormat("yyyy-MM-dd HH:mm:ss", Locale.US).format(Date())
         val name = st.deviceName ?: "?"
-        val text = "RTK LoRa журнал — $name — $stamp\n\n" + st.log.joinToString("\n")
+        val text = getString(R.string.share_log_text, name, stamp) + "\n\n" + st.log.joinToString("\n")
         val send = Intent(Intent.ACTION_SEND)
         send.type = "text/plain"
-        send.putExtra(Intent.EXTRA_SUBJECT, "RTK LoRa журнал $name")
+        send.putExtra(Intent.EXTRA_SUBJECT, getString(R.string.share_log_subject, name))
         send.putExtra(Intent.EXTRA_TEXT, text)
-        startActivity(Intent.createChooser(send, "Сподели журнала"))
+        startActivity(Intent.createChooser(send, getString(R.string.share_log)))
     }
 
     // ---------------- permissions ----------------
@@ -289,7 +316,7 @@ class MainActivity : ComponentActivity(), RtkService.Listener, Actions {
         }
 
         override fun onScanFailed(code: Int) {
-            toast("Търсенето не тръгна (код $code)")
+            toast(getString(R.string.toast_scan_failed, code))
             st.scanning = false
         }
     }
@@ -301,7 +328,7 @@ class MainActivity : ComponentActivity(), RtkService.Listener, Actions {
         }
         val adapter = getSystemService(BluetoothManager::class.java).adapter
         if (adapter == null || !adapter.isEnabled) {
-            toast("Включи Bluetooth")
+            toast(R.string.toast_enable_bt)
             return
         }
         stopScan()
@@ -315,7 +342,7 @@ class MainActivity : ComponentActivity(), RtkService.Listener, Actions {
             .build()
         val scanner = adapter.bluetoothLeScanner
         if (scanner == null) {
-            toast("Bluetooth още се включва, опитай пак")
+            toast(R.string.toast_bt_starting)
             return
         }
         scanner.startScan(listOf(filter), settings, scanCb)

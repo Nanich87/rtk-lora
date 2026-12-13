@@ -26,6 +26,9 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.ClipEntry
 import androidx.compose.ui.platform.LocalClipboard
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.pluralStringResource
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
@@ -114,12 +117,13 @@ fun RtkApp(st: AppState, act: Actions) {
             topBar = {
                 CenterAlignedTopAppBar(
                     title = {
-                        Text("RTK LoRa", fontWeight = FontWeight.SemiBold)
+                        Text(stringResource(R.string.app_name), fontWeight = FontWeight.SemiBold)
                     },
                     actions = {
+                        LanguageButton(st.lang, act)
                         if (st.connected) {
                             IconButton(onClick = act::disconnect) {
-                                Icon(Icons.Filled.Close, "Прекъсни")
+                                Icon(Icons.Filled.Close, stringResource(R.string.disconnect))
                             }
                         }
                     },
@@ -134,6 +138,19 @@ fun RtkApp(st: AppState, act: Actions) {
                 }
             }
         }
+    }
+}
+
+@Composable
+private fun LanguageButton(lang: String, act: Actions) {
+    // Two languages: the button shows the other one and switches to it.
+    val other = if (lang == "bg") {
+        "en"
+    } else {
+        "bg"
+    }
+    TextButton(onClick = { act.setLanguage(other) }) {
+        Text(other.uppercase(), fontWeight = FontWeight.SemiBold)
     }
 }
 
@@ -157,7 +174,7 @@ private fun ScanScreen(st: AppState, act: Actions) {
         if (st.scannedOnce && !st.scanning && st.found.isEmpty()) {
             item {
                 Text(
-                    text = "Не виждам платки. Включени ли са и в обхват?",
+                    text = stringResource(R.string.scan_none_found),
                     modifier = Modifier.fillMaxWidth(),
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     style = MaterialTheme.typography.bodyMedium,
@@ -166,7 +183,7 @@ private fun ScanScreen(st: AppState, act: Actions) {
         }
 
         item {
-            InfoNote("При първо свързване телефонът ще поиска PIN — той се изписва на дисплея на платката.")
+            InfoNote(stringResource(R.string.scan_pin_note))
         }
     }
 }
@@ -192,8 +209,8 @@ private fun ScanHero(st: AppState, act: Actions) {
             )
         }
         Spacer(Modifier.height(16.dp))
-        Text("Свържи се с платка", style = MaterialTheme.typography.headlineSmall)
-        Text("База или rover по Bluetooth", color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Text(stringResource(R.string.scan_title), style = MaterialTheme.typography.headlineSmall)
+        Text(stringResource(R.string.scan_subtitle), color = MaterialTheme.colorScheme.onSurfaceVariant)
         Spacer(Modifier.height(20.dp))
         Button(
             onClick = act::scan,
@@ -203,11 +220,11 @@ private fun ScanHero(st: AppState, act: Actions) {
             if (st.scanning) {
                 CircularProgressIndicator(Modifier.size(20.dp), strokeWidth = 2.dp)
                 Spacer(Modifier.width(12.dp))
-                Text("Търся…")
+                Text(stringResource(R.string.scan_searching))
             } else {
                 Icon(Icons.Filled.Search, null)
                 Spacer(Modifier.width(8.dp))
-                Text("Търси платки")
+                Text(stringResource(R.string.scan_button))
             }
         }
     }
@@ -221,7 +238,7 @@ private fun FoundCard(f: Found, act: Actions) {
             RoleIcon(role)
             Spacer(Modifier.width(16.dp))
             Column(Modifier.weight(1f)) {
-                Text(role.ifEmpty { f.name }, style = MaterialTheme.typography.titleMedium)
+                Text(roleName(role).ifEmpty { f.name }, style = MaterialTheme.typography.titleMedium)
                 Text(
                     text = f.name,
                     style = MaterialTheme.typography.bodySmall,
@@ -233,18 +250,20 @@ private fun FoundCard(f: Found, act: Actions) {
     }
 }
 
+/** Role id ("base" / "rover") from the advertised name, "" if unknown. */
 private fun roleFromName(name: String): String {
     return when {
-        "-base-" in name -> "База"
-        "-rover-" in name -> "Rover"
+        "-base-" in name -> "base"
+        "-rover-" in name -> "rover"
         else -> ""
     }
 }
 
-private fun roleLabel(role: String?): String {
+@Composable
+private fun roleName(role: String?): String {
     return when (role) {
-        "base" -> "База"
-        "rover" -> "Rover"
+        "base" -> stringResource(R.string.role_base)
+        "rover" -> stringResource(R.string.role_rover)
         else -> ""
     }
 }
@@ -252,8 +271,8 @@ private fun roleLabel(role: String?): String {
 @Composable
 private fun RoleIcon(role: String) {
     val (icon, bg) = when (role) {
-        "База" -> Icons.Filled.Home to MaterialTheme.colorScheme.tertiaryContainer
-        "Rover" -> Icons.Filled.Place to MaterialTheme.colorScheme.secondaryContainer
+        "base" -> Icons.Filled.Home to MaterialTheme.colorScheme.tertiaryContainer
+        "rover" -> Icons.Filled.Place to MaterialTheme.colorScheme.secondaryContainer
         else -> Icons.Filled.Info to MaterialTheme.colorScheme.surfaceVariant
     }
     Box(
@@ -281,7 +300,7 @@ private fun DeviceScreen(st: AppState, act: Actions) {
 
         if (js == null) {
             item {
-                WaitingForStatus(st.conn)
+                WaitingForStatus(connText(LocalContext.current, st.conn, st.mtu))
             }
         }
 
@@ -321,7 +340,7 @@ private fun DeviceScreen(st: AppState, act: Actions) {
 
         item {
             OutlinedButton(onClick = { act.send("bleclear") }, modifier = Modifier.fillMaxWidth()) {
-                Text("Изтрий сдвояванията на платката", maxLines = 1)
+                Text(stringResource(R.string.clear_bonds), maxLines = 1)
             }
         }
     }
@@ -340,15 +359,15 @@ private fun WaitingForStatus(conn: String) {
 
 @Composable
 private fun HeaderCard(st: AppState, role: String?) {
-    val label = roleLabel(role)
-    val ready = st.conn == "готово" || st.conn.startsWith("свързано (MTU")
+    val label = roleName(role)
+    val ready = st.conn.ready
     Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.primaryContainer)) {
         Row(Modifier.fillMaxWidth().padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
-            RoleIcon(label)
+            RoleIcon(role ?: "")
             Spacer(Modifier.width(14.dp))
             Column(Modifier.weight(1f)) {
                 Text(
-                    text = label.ifEmpty { "Платка" },
+                    text = label.ifEmpty { stringResource(R.string.board) },
                     style = MaterialTheme.typography.titleLarge,
                     color = MaterialTheme.colorScheme.onPrimaryContainer,
                 )
@@ -359,9 +378,9 @@ private fun HeaderCard(st: AppState, role: String?) {
                 )
             }
             if (ready) {
-                StatusPill("свързано", Good)
+                StatusPill(stringResource(R.string.connected), Good)
             } else {
-                StatusPill(st.conn, Warn)
+                StatusPill(connText(LocalContext.current, st.conn, st.mtu), Warn)
             }
         }
     }
@@ -369,11 +388,12 @@ private fun HeaderCard(st: AppState, role: String?) {
 
 // ---------------- base ----------------
 
+@Composable
 private fun fixText(fix: Int): String {
     return when {
         fix >= 3 -> "3D fix"
         fix == 2 -> "2D fix"
-        else -> "няма fix"
+        else -> stringResource(R.string.fix_none)
     }
 }
 
@@ -416,30 +436,30 @@ private fun BaseTiles(j: JSONObject) {
     TileGrid(
         listOf(
             TileData(
-                label = "GPS",
+                label = stringResource(R.string.tile_gps),
                 value = fixText(fix),
-                sub = "${j.optInt("sv")} спътника",
+                sub = pluralStringResource(R.plurals.tile_sats, j.optInt("sv"), j.optInt("sv")),
                 color = fixColor(fix),
                 icon = Icons.Filled.LocationOn,
             ),
             TileData(
-                label = "Точност",
+                label = stringResource(R.string.tile_accuracy),
                 value = "%.1f m".format(pacc),
-                sub = "единична позиция",
+                sub = stringResource(R.string.tile_single),
                 color = accuracyColor(pacc),
                 icon = Icons.Filled.Star,
             ),
             TileData(
-                label = "Предадени",
+                label = stringResource(R.string.tile_sent),
                 value = "${j.optLong("tx")}",
-                sub = "пропуснати $skipped",
+                sub = stringResource(R.string.tile_skipped, skipped),
                 color = skippedColor,
                 icon = Icons.AutoMirrored.Filled.Send,
             ),
             TileData(
-                label = "Ефир",
+                label = stringResource(R.string.tile_airtime),
                 value = "%.1f %%".format(air),
-                sub = "лимит 10 %",
+                sub = stringResource(R.string.tile_airtime_limit),
                 color = airtimeColor(air),
                 icon = Icons.Filled.Refresh,
                 progress = (air / 10.0).toFloat(),
@@ -451,7 +471,7 @@ private fun BaseTiles(j: JSONObject) {
 @Composable
 private fun PositionCard(j: JSONObject, act: Actions) {
     var manualOpen by remember { mutableStateOf(false) }
-    Section("Позиция на базата", Icons.Filled.Home) {
+    Section(stringResource(R.string.base_position), Icons.Filled.Home) {
         val survey = j.optLong("survey", -1)
         when {
             survey >= 0 -> {
@@ -459,15 +479,15 @@ private fun PositionCard(j: JSONObject, act: Actions) {
             }
 
             j.optBoolean("pos") -> {
-                Kv("Ширина", "%.8f°".format(j.optDouble("lat")))
-                Kv("Дължина", "%.8f°".format(j.optDouble("lon")))
-                Kv("Елипс. височина", "%.2f m".format(j.optDouble("h")))
+                Kv(stringResource(R.string.lat), "%.8f°".format(j.optDouble("lat")))
+                Kv(stringResource(R.string.lon), "%.8f°".format(j.optDouble("lon")))
+                Kv(stringResource(R.string.ell_height), "%.2f m".format(j.optDouble("h")))
                 Spacer(Modifier.height(4.dp))
-                StatusPill("1006 се излъчва", Good)
+                StatusPill(stringResource(R.string.pos_broadcast), Good)
             }
 
             else -> {
-                StatusPill("няма позиция — 1006 не се излъчва", Bad)
+                StatusPill(stringResource(R.string.pos_none), Bad)
             }
         }
 
@@ -476,9 +496,9 @@ private fun PositionCard(j: JSONObject, act: Actions) {
 
         TextButton(onClick = { manualOpen = !manualOpen }) {
             if (manualOpen) {
-                Text("Скрий ръчните координати")
+                Text(stringResource(R.string.manual_hide))
             } else {
-                Text("Въведи точни координати…")
+                Text(stringResource(R.string.manual_show))
             }
         }
         AnimatedVisibility(manualOpen) {
@@ -489,8 +509,11 @@ private fun PositionCard(j: JSONObject, act: Actions) {
 
 @Composable
 private fun SurveyProgress(secondsLeft: Long, fixes: Long) {
-    Text("Осредняване: остават $secondsLeft s", style = MaterialTheme.typography.titleMedium)
-    Text("$fixes позиции до момента", color = MaterialTheme.colorScheme.onSurfaceVariant)
+    Text(stringResource(R.string.survey_left, secondsLeft), style = MaterialTheme.typography.titleMedium)
+    Text(
+        text = pluralStringResource(R.plurals.survey_fixes, fixes.toInt(), fixes),
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+    )
     Spacer(Modifier.height(8.dp))
     LinearProgressIndicator(
         progress = { (1f - secondsLeft / 300f).coerceIn(0f, 1f) },
@@ -506,7 +529,7 @@ private fun SurveyControls(act: Actions) {
             value = secs,
             onValueChange = { secs = it.filter(Char::isDigit).take(5) },
             modifier = Modifier.width(120.dp),
-            label = { Text("секунди") },
+            label = { Text(stringResource(R.string.seconds)) },
             singleLine = true,
             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
         )
@@ -515,7 +538,7 @@ private fun SurveyControls(act: Actions) {
             onClick = { act.send("survey " + (secs.toIntOrNull() ?: 300)) },
             modifier = Modifier.weight(1f),
         ) {
-            Text("Осредни наново", maxLines = 1)
+            Text(stringResource(R.string.survey_again), maxLines = 1)
         }
     }
 }
@@ -533,7 +556,7 @@ private fun ManualPosition(act: Actions) {
                 value = lat,
                 onValueChange = { lat = it },
                 modifier = Modifier.weight(1f),
-                label = { Text("ширина °") },
+                label = { Text(stringResource(R.string.lat_field)) },
                 singleLine = true,
                 keyboardOptions = numeric,
             )
@@ -542,7 +565,7 @@ private fun ManualPosition(act: Actions) {
                 value = lon,
                 onValueChange = { lon = it },
                 modifier = Modifier.weight(1f),
-                label = { Text("дължина °") },
+                label = { Text(stringResource(R.string.lon_field)) },
                 singleLine = true,
                 keyboardOptions = numeric,
             )
@@ -551,18 +574,18 @@ private fun ManualPosition(act: Actions) {
             value = h,
             onValueChange = { h = it },
             modifier = Modifier.fillMaxWidth(),
-            label = { Text("елипсоидна височина, m") },
+            label = { Text(stringResource(R.string.height_field)) },
             singleLine = true,
             keyboardOptions = numeric,
         )
         Spacer(Modifier.height(8.dp))
         Row {
             Button(onClick = { sendPosition(act, lat, lon, h) }, modifier = Modifier.weight(1f)) {
-                Text("Задай")
+                Text(stringResource(R.string.set))
             }
             Spacer(Modifier.width(8.dp))
             OutlinedButton(onClick = { act.send("clear") }, modifier = Modifier.weight(1f)) {
-                Text("Забрави")
+                Text(stringResource(R.string.forget))
             }
         }
     }
@@ -577,11 +600,11 @@ private fun sendPosition(act: Actions, lat: String, lon: String, h: String) {
     val b = parseNumber(lon)
     val c = parseNumber(h)
     if (a == null || b == null || c == null) {
-        act.toast("Невалидни координати")
+        act.toast(R.string.invalid_coords)
         return
     }
     if (a !in -90.0..90.0 || b !in -180.0..180.0) {
-        act.toast("Невалидни координати")
+        act.toast(R.string.invalid_coords)
         return
     }
     act.send("setllh $a $b $c")
@@ -629,9 +652,21 @@ private fun RoverTiles(j: JSONObject) {
     val sat = j.optInt("gpsSat")
 
     val correctionTile = if (haveBase) {
-        TileData("Корекции", "%.1f s".format(age), "възраст", ageColor(age), Icons.Filled.Refresh)
+        TileData(
+            stringResource(R.string.tile_corrections),
+            "%.1f s".format(age),
+            stringResource(R.string.tile_age),
+            ageColor(age),
+            Icons.Filled.Refresh,
+        )
     } else {
-        TileData("Корекции", "—", "няма от базата", Bad, Icons.Filled.Refresh)
+        TileData(
+            stringResource(R.string.tile_corrections),
+            "—",
+            stringResource(R.string.tile_no_base),
+            Bad,
+            Icons.Filled.Refresh,
+        )
     }
 
     val signalTile = if (haveBase) {
@@ -641,7 +676,7 @@ private fun RoverTiles(j: JSONObject) {
             Warn
         }
         TileData(
-            label = "LoRa сигнал",
+            label = stringResource(R.string.tile_lora),
             value = "%.0f dBm".format(rssi),
             sub = "SNR %.1f dB".format(j.optDouble("snr")),
             color = color,
@@ -649,13 +684,13 @@ private fun RoverTiles(j: JSONObject) {
             bars = rssi,
         )
     } else {
-        TileData("LoRa сигнал", "—", "", Bad, Icons.Filled.Share)
+        TileData(stringResource(R.string.tile_lora), "—", "", Bad, Icons.Filled.Share)
     }
 
     val satSub = if (sat >= 6) {
-        "достатъчно за RTK"
+        stringResource(R.string.sat_enough)
     } else {
-        "нужни ≥ 6"
+        stringResource(R.string.sat_need)
     }
 
     TileGrid(
@@ -663,15 +698,15 @@ private fun RoverTiles(j: JSONObject) {
             correctionTile,
             signalTile,
             TileData(
-                label = "Приети",
+                label = stringResource(R.string.tile_received),
                 value = "$rx",
-                sub = "загубени $lost (%.1f %%)".format(lossPct),
+                sub = stringResource(R.string.tile_lost, lost, "%.1f".format(lossPct)),
                 color = lossColor(lossPct),
                 icon = Icons.Filled.CheckCircle,
             ),
             TileData(
-                label = "GPS",
-                value = "$sat сп.",
+                label = stringResource(R.string.tile_gps),
+                value = pluralStringResource(R.plurals.tile_sats_short, sat, sat),
                 sub = satSub,
                 color = satColor(sat),
                 icon = Icons.Filled.LocationOn,
@@ -682,20 +717,25 @@ private fun RoverTiles(j: JSONObject) {
 
 @Composable
 private fun StreamCard(st: AppState, act: Actions) {
-    Section("Поток към RTKLIB", Icons.Filled.Share) {
+    Section(stringResource(R.string.stream_title), Icons.Filled.Share) {
         StreamRow("Rover (UBX)", "127.0.0.1:${RtkService.UBX_PORT}", st.ubxClients, st.ubxFrames)
         Spacer(Modifier.height(8.dp))
-        StreamRow("База (RTCM3)", "127.0.0.1:${RtkService.RTCM_PORT}", st.rtcmClients, st.rtcmFrames)
+        StreamRow(
+            stringResource(R.string.stream_base),
+            "127.0.0.1:${RtkService.RTCM_PORT}",
+            st.rtcmClients,
+            st.rtcmFrames,
+        )
         HorizontalDivider(Modifier.padding(vertical = 12.dp))
 
         val logHint = if (st.logging) {
             st.logDir ?: ""
         } else {
-            "UBX + RTCM3 за последваща обработка"
+            stringResource(R.string.stream_log_hint)
         }
         Row(verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
-                Text("Запис във файл", style = MaterialTheme.typography.titleSmall)
+                Text(stringResource(R.string.stream_log), style = MaterialTheme.typography.titleSmall)
                 Text(
                     text = logHint,
                     style = MaterialTheme.typography.bodySmall,
@@ -708,10 +748,7 @@ private fun StreamCard(st: AppState, act: Actions) {
         }
 
         Spacer(Modifier.height(8.dp))
-        InfoNote(
-            "RTKGPS+ / RTKLIB: Rover = TCP клиент 127.0.0.1:${RtkService.UBX_PORT}, u-blox, опция -TADJ=1. " +
-                "Base = TCP клиент 127.0.0.1:${RtkService.RTCM_PORT}, RTCM3, позиция от RTCM. Kinematic, L1, GPS.",
-        )
+        InfoNote(stringResource(R.string.stream_note, RtkService.UBX_PORT, RtkService.RTCM_PORT))
     }
 }
 
@@ -722,11 +759,7 @@ private fun StreamRow(name: String, addr: String, clients: Int, frames: Long) {
     } else {
         MaterialTheme.colorScheme.outline
     }
-    val clientsText = if (clients == 1) {
-        "1 клиент"
-    } else {
-        "$clients клиента"
-    }
+    val clientsText = pluralStringResource(R.plurals.clients, clients, clients)
 
     Row(verticalAlignment = Alignment.CenterVertically) {
         Box(Modifier.size(10.dp).clip(CircleShape).background(dotColor))
@@ -743,7 +776,7 @@ private fun StreamRow(name: String, addr: String, clients: Int, frames: Long) {
         Column(horizontalAlignment = Alignment.End) {
             Text(clientsText, style = MaterialTheme.typography.bodySmall)
             Text(
-                text = "$frames кадъра",
+                text = pluralStringResource(R.plurals.frames, frames.toInt(), frames),
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
@@ -760,11 +793,11 @@ private fun RejectCard(j: JSONObject) {
     if (badKey + replay + otherNet + crc == 0L) {
         return
     }
-    Section("Отхвърлени пакети", Icons.Filled.Warning) {
-        Kv("Грешен / липсващ ключ", "$badKey")
-        Kv("Стари (повторени)", "$replay")
-        Kv("Чужда мрежа", "$otherNet")
-        Kv("Радио CRC грешки", "$crc")
+    Section(stringResource(R.string.rejected), Icons.Filled.Warning) {
+        Kv(stringResource(R.string.rej_key), "$badKey")
+        Kv(stringResource(R.string.rej_replay), "$replay")
+        Kv(stringResource(R.string.rej_net), "$otherNet")
+        Kv(stringResource(R.string.rej_crc), "$crc")
     }
 }
 
@@ -774,9 +807,9 @@ private fun RejectCard(j: JSONObject) {
 @Composable
 private fun RoleCard(role: String, act: Actions) {
     var askFor by remember { mutableStateOf<String?>(null) }
-    val options = listOf("base" to "База", "rover" to "Rover")
+    val options = listOf("base" to stringResource(R.string.role_base), "rover" to stringResource(R.string.role_rover))
 
-    Section("Роля на платката", Icons.Filled.Settings) {
+    Section(stringResource(R.string.role_title), Icons.Filled.Settings) {
         SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
             options.forEachIndexed { index, (id, name) ->
                 SegmentedButton(
@@ -793,7 +826,7 @@ private fun RoleCard(role: String, act: Actions) {
             }
         }
         Text(
-            text = "Смяната рестартира платката; приложението се свързва отново само.",
+            text = stringResource(R.string.role_note),
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             modifier = Modifier.padding(top = 6.dp),
@@ -815,22 +848,23 @@ private fun RoleCard(role: String, act: Actions) {
 
 @Composable
 private fun RoleConfirmDialog(target: String, onConfirm: () -> Unit, onDismiss: () -> Unit) {
-    var message = "Платката ще стане ${roleLabel(target).lowercase()} и ще се рестартира."
-    if (target == "base") {
-        message += " Ако няма записана позиция, ще започне 5-минутно осредняване."
+    val message = if (target == "base") {
+        stringResource(R.string.role_dialog_base)
+    } else {
+        stringResource(R.string.role_dialog_rover)
     }
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text("Смяна на ролята") },
+        title = { Text(stringResource(R.string.role_dialog_title)) },
         text = { Text(message) },
         confirmButton = {
             TextButton(onClick = onConfirm) {
-                Text("Смени")
+                Text(stringResource(R.string.change))
             }
         },
         dismissButton = {
             TextButton(onClick = onDismiss) {
-                Text("Отказ")
+                Text(stringResource(R.string.cancel))
             }
         },
     )
@@ -840,19 +874,19 @@ private fun RoleConfirmDialog(target: String, onConfirm: () -> Unit, onDismiss: 
 private fun KeyMatchPill(boardFp: String, appFp: String?) {
     when {
         boardFp == "no key" -> {
-            StatusPill("платката няма ключ", Bad)
+            StatusPill(stringResource(R.string.key_board_none), Bad)
         }
 
         appFp == null -> {
-            StatusPill("не е сравнен — няма ключ в прил.", Warn)
+            StatusPill(stringResource(R.string.key_not_compared), Warn)
         }
 
         appFp == boardFp -> {
-            StatusPill("съвпада с ключа в приложението", Good)
+            StatusPill(stringResource(R.string.key_match), Good)
         }
 
         else -> {
-            StatusPill("различен от ключа в приложението ($appFp)", Bad)
+            StatusPill(stringResource(R.string.key_mismatch, appFp), Bad)
         }
     }
 }
@@ -866,9 +900,9 @@ private fun LinkCard(st: AppState, j: JSONObject, act: Actions) {
         boardFp
     }
 
-    Section("Мрежа и ключ", Icons.Filled.Lock) {
-        Kv("Мрежа", "${j.optInt("net")}")
-        Kv("Ключ", boardFpShown)
+    Section(stringResource(R.string.net_and_key), Icons.Filled.Lock) {
+        Kv(stringResource(R.string.network), "${j.optInt("net")}")
+        Kv(stringResource(R.string.key), boardFpShown)
         Spacer(Modifier.height(6.dp))
         KeyMatchPill(boardFp, st.savedKeyFp)
         HorizontalDivider(Modifier.padding(vertical = 12.dp))
@@ -886,7 +920,7 @@ private fun NetworkEditor(act: Actions) {
             value = net,
             onValueChange = { net = it.filter(Char::isDigit).take(3) },
             modifier = Modifier.width(120.dp),
-            label = { Text("мрежа") },
+            label = { Text(stringResource(R.string.network_field)) },
             singleLine = true,
             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
         )
@@ -895,14 +929,14 @@ private fun NetworkEditor(act: Actions) {
             onClick = {
                 val n = net.toIntOrNull()
                 if (n == null || n > 255) {
-                    act.toast("0 до 255")
+                    act.toast(R.string.net_range)
                 } else {
                     act.send("net $n")
                 }
             },
             modifier = Modifier.weight(1f),
         ) {
-            Text("Смени", maxLines = 1)
+            Text(stringResource(R.string.change), maxLines = 1)
         }
     }
 }
@@ -924,15 +958,15 @@ private fun KeyEditor(st: AppState, act: Actions) {
         value = key,
         onValueChange = { key = it.trim() },
         modifier = Modifier.fillMaxWidth(),
-        label = { Text("нов ключ") },
+        label = { Text(stringResource(R.string.new_key)) },
         singleLine = true,
         visualTransformation = transformation,
         trailingIcon = {
             TextButton(onClick = { show = !show }) {
                 if (show) {
-                    Text("скрий")
+                    Text(stringResource(R.string.hide))
                 } else {
-                    Text("покажи")
+                    Text(stringResource(R.string.show))
                 }
             }
         },
@@ -944,7 +978,7 @@ private fun KeyEditor(st: AppState, act: Actions) {
                 key = KeyUtil.random()
                 show = true
             },
-            label = { Text("Генерирай") },
+            label = { Text(stringResource(R.string.generate)) },
             leadingIcon = { Icon(Icons.Filled.Refresh, null, Modifier.size(18.dp)) },
         )
         AssistChip(
@@ -953,10 +987,10 @@ private fun KeyEditor(st: AppState, act: Actions) {
                 if (saved != null) {
                     key = saved
                 } else {
-                    act.toast("Няма запазен ключ")
+                    act.toast(R.string.no_saved_key)
                 }
             },
-            label = { Text("Запазения") },
+            label = { Text(stringResource(R.string.saved_key)) },
         )
         AssistChip(
             onClick = {
@@ -964,27 +998,27 @@ private fun KeyEditor(st: AppState, act: Actions) {
                     scope.launch {
                         clipboard.setClipEntry(ClipEntry(ClipData.newPlainText("key", key)))
                     }
-                    act.toast("Копиран")
+                    act.toast(R.string.copied)
                 }
             },
-            label = { Text("Копирай") },
+            label = { Text(stringResource(R.string.copy)) },
         )
     }
 
     Button(
         onClick = {
             if (key.length < 8 || key.contains(' ')) {
-                act.toast("Поне 8 знака, без интервали")
+                act.toast(R.string.key_rules)
             } else {
                 act.setKey(key)
             }
         },
         modifier = Modifier.fillMaxWidth(),
     ) {
-        Text("Задай ключа на платката", maxLines = 1)
+        Text(stringResource(R.string.set_key), maxLines = 1)
     }
     Text(
-        text = "Задай един и същ ключ и мрежа на базата и на rover-а.",
+        text = stringResource(R.string.key_note),
         style = MaterialTheme.typography.bodySmall,
         color = MaterialTheme.colorScheme.onSurfaceVariant,
     )
@@ -996,17 +1030,17 @@ private fun KeyEditor(st: AppState, act: Actions) {
 private fun LogCard(st: AppState, act: Actions) {
     var open by remember { mutableStateOf(false) }
     Section(
-        title = "Журнал",
+        title = stringResource(R.string.log),
         icon = Icons.AutoMirrored.Filled.List,
         trailing = {
             IconButton(onClick = act::shareLog, enabled = st.log.isNotEmpty()) {
-                Icon(Icons.Filled.Share, "Сподели журнала")
+                Icon(Icons.Filled.Share, stringResource(R.string.share_log))
             }
             TextButton(onClick = { open = !open }) {
                 if (open) {
-                    Text("скрий")
+                    Text(stringResource(R.string.hide))
                 } else {
-                    Text("покажи")
+                    Text(stringResource(R.string.show))
                 }
             }
         },
@@ -1082,7 +1116,7 @@ private fun LogFull(st: AppState) {
                 modifier = Modifier.align(Alignment.BottomEnd).padding(8.dp),
             ) {
                 Text(
-                    text = "↓ най-новите",
+                    text = stringResource(R.string.log_newest),
                     modifier = Modifier.padding(horizontal = 10.dp),
                     style = MaterialTheme.typography.labelMedium,
                 )
@@ -1090,7 +1124,7 @@ private fun LogFull(st: AppState) {
         }
     }
     Text(
-        text = "${st.log.size} реда (пазят се последните 200)",
+        text = pluralStringResource(R.plurals.log_lines, st.log.size, st.log.size),
         style = MaterialTheme.typography.bodySmall,
         color = MaterialTheme.colorScheme.onSurfaceVariant,
         modifier = Modifier.padding(top = 6.dp),

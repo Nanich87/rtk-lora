@@ -39,7 +39,7 @@ import java.util.UUID
 class RtkService : Service() {
 
     interface Listener {
-        fun onState(state: String)
+        fun onState(state: Conn)
 
         fun onLine(line: String)
 
@@ -82,7 +82,9 @@ class RtkService : Service() {
     val rtcmOut = TcpFanout(RTCM_PORT)
     val log = ArrayDeque<String>()
 
-    var state = "няма връзка"
+    var state = Conn.NONE
+        private set
+    var mtu = 0
         private set
     var deviceName: String? = null
         private set
@@ -120,7 +122,11 @@ class RtkService : Service() {
         listeners.remove(l)
     }
 
-    private fun setState(s: String) {
+    override fun attachBaseContext(base: Context) {
+        super.attachBaseContext(Lang.wrap(base))
+    }
+
+    private fun setState(s: Conn) {
         state = s
         main.post {
             listeners.forEach { it.onState(s) }
@@ -146,7 +152,7 @@ class RtkService : Service() {
         deviceName = name ?: dev.address
         wantConnected = true
         startForegroundCompat()
-        setState("свързване…")
+        setState(Conn.CONNECTING)
         gatt = dev.connectGatt(this, false, gattCallback, BluetoothDevice.TRANSPORT_LE)
     }
 
@@ -164,7 +170,7 @@ class RtkService : Service() {
         rtcmOut.stop()
         setLogging(false)
         lastStatus = null
-        setState("няма връзка")
+        setState(Conn.NONE)
         stopForeground(STOP_FOREGROUND_REMOVE)
     }
 
@@ -243,7 +249,7 @@ class RtkService : Service() {
     private fun subscribe(g: BluetoothGatt) {
         val s = g.getService(SVC)
         if (s == null) {
-            setState("това не е rtklora платка")
+            setState(Conn.NOT_RTKLORA)
             return
         }
         for (u in listOf(TXT, DATA)) {
@@ -267,11 +273,11 @@ class RtkService : Service() {
             }
             when (i.getIntExtra(BluetoothDevice.EXTRA_BOND_STATE, -1)) {
                 BluetoothDevice.BOND_BONDING -> {
-                    setState("сдвояване: въведи PIN-а от дисплея на платката")
+                    setState(Conn.PAIRING)
                 }
 
                 BluetoothDevice.BOND_BONDED -> {
-                    setState("сдвоено")
+                    setState(Conn.PAIRED)
                     val g = gatt
                     if (g != null) {
                         resetQueue()
@@ -281,7 +287,7 @@ class RtkService : Service() {
 
                 BluetoothDevice.BOND_NONE -> {
                     if (wantConnected) {
-                        setState("сдвояването не успя")
+                        setState(Conn.PAIR_FAILED)
                     }
                 }
             }
@@ -291,12 +297,12 @@ class RtkService : Service() {
     private val gattCallback = object : BluetoothGattCallback() {
         override fun onConnectionStateChange(g: BluetoothGatt, status: Int, newState: Int) {
             if (newState == BluetoothProfile.STATE_CONNECTED) {
-                setState("свързано, търся услугата…")
+                setState(Conn.DISCOVERING)
                 main.postDelayed({ g.discoverServices() }, 600)
             } else if (newState == BluetoothProfile.STATE_DISCONNECTED) {
                 resetQueue()
                 if (wantConnected) {
-                    setState("връзката прекъсна, ново свързване…")
+                    setState(Conn.RECONNECTING)
                     main.postDelayed({ reconnect() }, 3000)
                 }
             }
@@ -309,7 +315,8 @@ class RtkService : Service() {
         }
 
         override fun onMtuChanged(g: BluetoothGatt, mtu: Int, status: Int) {
-            setState("свързано (MTU $mtu)")
+            this@RtkService.mtu = mtu
+            setState(Conn.MTU)
             subscribe(g)
         }
 
@@ -318,16 +325,16 @@ class RtkService : Service() {
                 status == BluetoothGatt.GATT_INSUFFICIENT_ENCRYPTION
             if (needsPairing) {
                 // Android starts bonding by itself after this error.
-                setState("нужно е сдвояване: въведи PIN-а от дисплея")
+                setState(Conn.NEED_PAIRING)
             } else if (status == BluetoothGatt.GATT_SUCCESS && d.characteristic.uuid == DATA) {
-                setState("готово")
+                setState(Conn.READY)
             }
             opDone()
         }
 
         override fun onCharacteristicWrite(g: BluetoothGatt, ch: BluetoothGattCharacteristic, status: Int) {
             if (status != BluetoothGatt.GATT_SUCCESS) {
-                addLine("! командата не мина (код $status)")
+                addLine(getString(R.string.log_command_failed, status))
             }
             opDone()
         }
@@ -443,13 +450,14 @@ class RtkService : Service() {
 
     private fun notification(): Notification {
         val nm = getSystemService(NotificationManager::class.java)
-        nm.createNotificationChannel(NotificationChannel("rtk", "RTK връзка", NotificationManager.IMPORTANCE_LOW))
+        val channel = NotificationChannel("rtk", getString(R.string.notif_channel), NotificationManager.IMPORTANCE_LOW)
+        nm.createNotificationChannel(channel)
         val openApp = Intent(this, MainActivity::class.java)
         val pi = PendingIntent.getActivity(this, 0, openApp, PendingIntent.FLAG_IMMUTABLE)
         return Notification.Builder(this, "rtk")
             .setSmallIcon(R.drawable.ic_app)
-            .setContentTitle(deviceName ?: "RTK LoRa")
-            .setContentText(state)
+            .setContentTitle(deviceName ?: getString(R.string.app_name))
+            .setContentText(connText(this, state, mtu))
             .setContentIntent(pi)
             .setOngoing(true)
             .build()
