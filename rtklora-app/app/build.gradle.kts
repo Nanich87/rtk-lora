@@ -12,18 +12,42 @@ android {
         applicationId = "org.rtklora.app"
         minSdk = 26
         targetSdk = 37
-        versionCode = 3
-        versionName = "0.3"
+        // CI release builds pass the version from the git tag (v1.2.3 -> 1.2.3 / 10203).
+        versionCode = providers.gradleProperty("appVersionCode").map(String::toInt).getOrElse(3)
+        versionName = providers.gradleProperty("appVersionName").getOrElse("0.3")
+    }
+
+    // Release signing comes from the environment (GitHub Actions secrets); without it the release APK is unsigned.
+    val keystorePath = System.getenv("ANDROID_KEYSTORE_PATH")
+    signingConfigs {
+        if (keystorePath != null) {
+            create("release") {
+                storeFile = file(keystorePath)
+                storePassword = System.getenv("ANDROID_KEYSTORE_PASSWORD")
+                keyAlias = System.getenv("ANDROID_KEY_ALIAS")
+                keyPassword = System.getenv("ANDROID_KEY_PASSWORD")
+            }
+        }
     }
 
     buildTypes {
         release {
             isMinifyEnabled = false
+            if (keystorePath != null) {
+                signingConfig = signingConfigs.getByName("release")
+            }
         }
     }
 
     buildFeatures {
         compose = true
+    }
+
+    // The language is switched inside the app, so every APK/bundle must carry both languages.
+    bundle {
+        language {
+            enableSplit = false
+        }
     }
 
     compileOptions {

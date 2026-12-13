@@ -3,7 +3,6 @@ name: Android app
 on:
   push:
     branches: [main]
-    tags: ["v*"]
     paths:
       - "rtklora-app/**"
       - ".github/workflows/android.yml"
@@ -14,7 +13,7 @@ on:
   workflow_dispatch:
 
 permissions:
-  contents: write
+  contents: read
   security-events: write
 
 jobs:
@@ -83,9 +82,3 @@ jobs:
           name: rtklora-app
           path: rtklora-app/rtklora-*.apk
           if-no-files-found: error
-
-      - name: Attach APK to release
-        if: startsWith(github.ref, 'refs/tags/v')
-        uses: softprops/action-gh-release@v3
-        with:
-          files: rtklora-app/rtklora-*.apk
