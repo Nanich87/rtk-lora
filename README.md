@@ -1,6 +1,22 @@
-# rtk-lora
+<div align="center">
+  <img src="docs/images/icon.png" alt="RTK LoRa" width="112" />
 
-Centimetre-level RTK positioning with two cheap **LilyGO T-Beam v1.1** boards.
+  <h1>RTK LoRa</h1>
+
+  <p>Centimetre-level RTK positioning with two cheap <b>LilyGO T-Beam v1.1</b> boards:<br />ESP32 firmware for an RTK base and rover over LoRa, and an Android app that controls them.</p>
+
+<a href="README.bg.md"><img src="https://img.shields.io/badge/%D0%91%D1%8A%D0%BB%D0%B3%D0%B0%D1%80%D1%81%D0%BA%D0%B8-6b7685?style=for-the-badge" alt="Български" /></a>
+<a href="README.md"><img src="https://img.shields.io/badge/English-2b7de9?style=for-the-badge" alt="English" /></a>
+
+  <br />
+  <br />
+
+<a href="https://github.com/Nanich87/rtk-lora/actions/workflows/android.yml"><img src="https://github.com/Nanich87/rtk-lora/actions/workflows/android.yml/badge.svg" alt="Build" /></a>
+<img src="https://img.shields.io/badge/ESP32-PlatformIO-e7352c?logo=espressif&logoColor=white" alt="ESP32 / PlatformIO" />
+<img src="https://img.shields.io/badge/Kotlin-Jetpack%20Compose-7f52ff?logo=kotlin&logoColor=white" alt="Kotlin / Jetpack Compose" />
+<img src="https://img.shields.io/badge/Android-8.0%2B-34a853?logo=android&logoColor=white" alt="Android 8.0+" />
+<a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-f0a500" alt="MIT License" /></a>
+</div>
 
 The T-Beam's u-blox **NEO-6M** is not an RTK receiver, but (with firmware 7.03) it can be persuaded to output raw
 carrier-phase and pseudorange measurements. This project turns one board into an **RTK base** that encodes those
@@ -41,6 +57,7 @@ the phone directly.
 - Forwards the rover stream to `127.0.0.1:5001` (UBX, rover) and `127.0.0.1:5002` (RTCM3, base) for RTKGPS+ or any
   other RTKLIB front end, with optional recording to files for post-processing.
 - Live log of the board's console with sharing.
+- Bulgarian and English interface, switched with the **BG / EN** button in the top bar.
 
 ## Hardware
 
@@ -107,11 +124,12 @@ See [`rtklora/README.md`](rtklora/README.md) (in Bulgarian) for the full command
 
 ### Download
 
-Every push to `main` builds a debug APK with GitHub Actions — download it from the **Actions** tab (artifact
-`rtklora-app`). Tagged versions (`v*`) attach the APK to a **Release**. Android 8.0 (API 26) or newer is required.
+Signed APKs of tagged versions are on the [**Releases**](https://github.com/Nanich87/rtk-lora/releases) page.
+Every push to `main` also builds a debug APK with GitHub Actions — download it from the **Actions** tab (artifact
+`rtklora-app`). Android 8.0 (API 26) or newer is required.
 
-> CI builds are signed with a throw-away debug key, so installing one over a locally built copy (or vice versa)
-> requires uninstalling the app first.
+> Release APKs and CI debug builds are signed with different keys, so switching between them requires uninstalling the
+> app first.
 
 ### Build locally
 
@@ -133,6 +151,26 @@ CI fails on any finding from:
   `./gradlew detekt -PdetektAutoCorrect` fixes formatting automatically.
 - **Android Lint** (`lintDebug`), warnings treated as errors.
 
+## Releases
+
+Pushing a version tag builds a signed release APK and publishes it as a GitHub Release
+([`release.yml`](.github/workflows/release.yml)):
+
+```sh
+git tag v0.3.0
+git push origin v0.3.0
+```
+
+The tag sets the app version (`v1.2.3` → versionName `1.2.3`, versionCode `10203`).
+Signing uses these repository secrets (_Settings → Secrets and variables → Actions_):
+
+| Secret | Value |
+|---|---|
+| `ANDROID_KEYSTORE_BASE64` | the keystore file, `base64 -w0 my.jks` |
+| `ANDROID_KEYSTORE_PASSWORD` | keystore password |
+| `ANDROID_KEY_ALIAS` | key alias |
+| `ANDROID_KEY_PASSWORD` | key password |
+
 ## LoRa link
 
 | Parameter | Value |
@@ -153,6 +191,7 @@ rtklora/          ESP32 firmware (PlatformIO)
   tools/          tbeam_cmd.py, tbeam_demux.py, rtkrcv_tbeam.conf
   test/           host test: UBX log → RTCM3, checked against RTKLIB
 rtklora-app/      Android app (Kotlin, Jetpack Compose)
+docs/images/      app icon
 ```
 
 ## License
